@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lost & Found | Findora AI</title>
+<style>
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background: #0f172a;
+  color: white;
+}
+header {
+  padding: 24px;
+  background: #111827;
+}
+.logo {
+  font-size: 26px;
+  font-weight: bold;
+  color: #38bdf8;
+}
+a { color: #38bdf8; }
+main {
+  max-width: 850px;
+  margin: auto;
+  padding: 24px;
+}
+p { color: #94a3b8; }
+input, select, textarea {
+  width: 100%;
+  padding: 14px;
+  margin: 8px 0;
+  border: 1px solid #475569;
+  border-radius: 10px;
+  background: #1e293b;
+  color: white;
+  font-size: 16px;
+}
+button {
+  padding: 14px 20px;
+  margin: 6px 0;
+  border: none;
+  border-radius: 10px;
+  background: #38bdf8;
+  color: #0f172a;
+  font-weight: bold;
+  cursor: pointer;
+}
+.card {
+  background: #1e293b;
+  border-radius: 16px;
+  padding: 20px;
+  margin-top: 16px;
+  overflow-wrap: anywhere;
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">Findora AI</div>
+  <a href="index.html">← Back to Home</a>
+</header>
+<main>
+  <h1>🔍 Lost & Found</h1>
+  <p>Find what you lost. Return what you found.</p>
+
+  <input id="search" placeholder="Search for an item..." oninput="renderItems()">
+
+  <button onclick="openForm('Lost')">+ Report Lost Item</button>
+  <button onclick="openForm('Found')">+ Report Found Item</button>
+
+  <div id="reportForm" class="card" hidden>
+    <h2>Report an Item</h2>
+    <form id="itemForm">
+      <select id="type">
+        <option>Lost</option>
+        <option>Found</option>
+      </select>
+      <input id="itemName" placeholder="Item name" required>
+      <input id="location" placeholder="General area or city" required>
+      <textarea id="description" placeholder="Describe the item without personal information" required></textarea>
+      <button type="submit">Save Report</button>
+    </form>
+  </div>
+
+  <h2>Recent Items</h2>
+  <p>Demo: Reports are saved only in this browser.</p>
+  <div id="items"></div>
+</main>
+
+<script>
+let items = JSON.parse(
+  localStorage.getItem("findoraItems") || "[]"
+);
+
+function openForm(type) {
+  document.getElementById("reportForm").hidden = false;
+  document.getElementById("type").value = type;
+}
+
+document.getElementById("itemForm").addEventListener("submit", function(e) {
+  e.preventDefault();
+
+  const item = {
+    type: document.getElementById("type").value,
+    name: document.getElementById("itemName").value,
+    location: document.getElementById("location").value,
+    description: document.getElementById("description").value
+  };
+
+  items.unshift(item);
+
+  localStorage.setItem(
+    "findoraItems",
+    JSON.stringify(items)
+  );
+
+  this.reset();
+  document.getElementById("reportForm").hidden = true;
+  renderItems();
+});
+
+function renderItems() {
+  const search = document.getElementById("search").value.toLowerCase();
+  const container = document.getElementById("items");
+
+  container.replaceChildren();
+
+  const results = items.filter(item =>
+    (item.name + " " + item.location + " " + item.description)
+    .toLowerCase().includes(search)
+  );
+
+  if (!results.length) {
+    container.textContent = "No items found.";
+    return;
+  }
+
+  results.forEach(item => {
+    const card = document.createElement("div");
+    card.className = "card";
+
+    const title = document.createElement("h3");
+    title.textContent = item.type + ": " + item.name;
+
+    const location = document.createElement("p");
+    location.textContent = "📍 " + item.location;
+
+    const description = document.createElement("p");
+    description.textContent = item.description;
+
+    card.append(title, location, description);
+    container.appendChild(card);
+  });
+}
+
+renderItems();
+</script>
+</body>
+</html>
