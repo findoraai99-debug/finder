@@ -4,8 +4,13 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Lost & Found | Findora AI</title>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
 <style>
-* { box-sizing: border-box; }
+* {
+  box-sizing: border-box;
+}
 body {
   margin: 0;
   font-family: Arial, sans-serif;
@@ -15,19 +20,24 @@ body {
 header {
   padding: 24px;
   background: #111827;
+  border-bottom: 1px solid #334155;
 }
 .logo {
-  font-size: 26px;
+  font-size: 28px;
   font-weight: bold;
   color: #38bdf8;
 }
-a { color: #38bdf8; }
+a {
+  color: #38bdf8;
+}
 main {
   max-width: 850px;
   margin: auto;
   padding: 24px;
 }
-p { color: #94a3b8; }
+p {
+  color: #94a3b8;
+}
 input, select, textarea {
   width: 100%;
   padding: 14px;
@@ -48,6 +58,10 @@ button {
   font-weight: bold;
   cursor: pointer;
 }
+button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
 .card {
   background: #1e293b;
   border-radius: 16px;
@@ -55,81 +69,219 @@ button {
   margin-top: 16px;
   overflow-wrap: anywhere;
 }
+#status {
+  color: #38bdf8;
+}
 </style>
 </head>
+
 <body>
+
 <header>
   <div class="logo">Findora AI</div>
   <a href="index.html">← Back to Home</a>
 </header>
+
 <main>
-  <h1>🔍 Lost & Found</h1>
-  <p>Find what you lost. Return what you found.</p>
 
-  <input id="search" placeholder="Search for an item..." oninput="renderItems()">
+<h1>🔍 Lost & Found</h1>
+<p>Find what you lost. Return what you found.</p>
 
-  <button onclick="openForm('Lost')">+ Report Lost Item</button>
-  <button onclick="openForm('Found')">+ Report Found Item</button>
+<div id="authBox" class="card">
+  <h2>Sign in</h2>
+  <input id="email" type="email" placeholder="Email address">
+  <input id="password" type="password" placeholder="Password">
+  <button onclick="signUp()">Create Account</button>
+  <button onclick="signIn()">Sign In</button>
+</div>
 
-  <div id="reportForm" class="card" hidden>
-    <h2>Report an Item</h2>
-    <form id="itemForm">
-      <select id="type">
-        <option>Lost</option>
-        <option>Found</option>
-      </select>
-      <input id="itemName" placeholder="Item name" required>
-      <input id="location" placeholder="General area or city" required>
-      <textarea id="description" placeholder="Describe the item without personal information" required></textarea>
-      <button type="submit">Save Report</button>
-    </form>
-  </div>
+<div id="accountBox" hidden>
+  <p>You are signed in.</p>
+  <button onclick="signOut()">Sign Out</button>
+</div>
 
-  <h2>Recent Items</h2>
-  <p>Demo: Reports are saved only in this browser.</p>
-  <div id="items"></div>
+<p id="status" role="status"></p>
+
+<input id="search" placeholder="Search for an item..." oninput="renderItems()">
+
+<button onclick="openForm('Lost')">+ Report Lost Item</button>
+<button onclick="openForm('Found')">+ Report Found Item</button>
+
+<div id="reportForm" class="card" hidden>
+
+<h2>Report an Item</h2>
+
+<form id="itemForm">
+
+<select id="kind">
+  <option>Lost</option>
+  <option>Found</option>
+</select>
+
+<input id="title" placeholder="Item name" maxlength="100" required>
+
+<input id="city" placeholder="City or general area" maxlength="100" required>
+
+<textarea id="description" placeholder="Describe the item without personal information" maxlength="500" required></textarea>
+
+<p>Do not publish your phone number, home address, ID documents or other private information.</p>
+
+<button id="saveButton" type="submit">Publish Report</button>
+
+</form>
+</div>
+
+<h2>Recent Items</h2>
+
+<button onclick="loadItems()">Refresh Items</button>
+
+<div id="items"></div>
+
 </main>
 
 <script>
-let items = JSON.parse(
-  localStorage.getItem("findoraItems") || "[]"
+
+const db = window.supabase.createClient(
+  "https://vgsvwhwpvpndahdxumht.supabase.co",
+  "sb_publishable_-W1yszfe-kR_X2uXjm4Mfw_46xbENni"
 );
 
-function openForm(type) {
-  document.getElementById("reportForm").hidden = false;
-  document.getElementById("type").value = type;
+let items = [];
+let currentUser = null;
+
+function status(message) {
+  document.getElementById("status").textContent = message;
 }
 
-document.getElementById("itemForm").addEventListener("submit", function(e) {
-  e.preventDefault();
+async function signUp() {
+  const email = document.getElementById("email").value.trim();
+  const password = document.getElementById("password").value;
 
-  const item = {
-    type: document.getElementById("type").value,
-    name: document.getElementById("itemName").value,
-    location: document.getElementById("location").value,
-    description: document.getElementById("description").value
-  };
+  const { data, error } = await db.auth.signUp({
+    email,
+    password,
+    options: {
+      emailRedirectTo: window.location.href
+    }
+  });
 
-  items.unshift(item);
+  if (error) {
+    status(error.message);
+    return;
+  }
 
-  localStorage.setItem(
-    "findoraItems",
-    JSON.stringify(items)
-  );
+  status(data.session
+    ? "Account created successfully."
+    : "Check your email to confirm your account.");
+}
 
-  this.reset();
-  document.getElementById("reportForm").hidden = true;
-  renderItems();
+async function signIn() {
+  const email = document.getElementById("email").value.trim();
+  const password = document.getElementById("password").value;
+
+  const { error } = await db.auth.signInWithPassword({
+    email,
+    password
+  });
+
+  status(error ? error.message : "Signed in successfully.");
+}
+
+async function signOut() {
+  const { error } = await db.auth.signOut();
+  status(error ? error.message : "Signed out.");
+}
+
+db.auth.onAuthStateChange((event, session) => {
+  currentUser = session ? session.user : null;
+
+  document.getElementById("authBox").hidden = !!currentUser;
+  document.getElementById("accountBox").hidden = !currentUser;
+
+  if (!currentUser) {
+    document.getElementById("reportForm").hidden = true;
+  }
+
+  document.getElementById("password").value = "";
 });
 
+function openForm(kind) {
+  if (!currentUser) {
+    status("Please sign in before publishing a report.");
+    return;
+  }
+
+  document.getElementById("reportForm").hidden = false;
+  document.getElementById("kind").value = kind;
+}
+
+document.getElementById("itemForm").addEventListener("submit", async function(e) {
+
+  e.preventDefault();
+
+  if (!currentUser) {
+    status("Please sign in first.");
+    return;
+  }
+
+  const button = document.getElementById("saveButton");
+  button.disabled = true;
+
+  try {
+    const { error } = await db.from("items").insert({
+      title: document.getElementById("title").value.trim(),
+      kind: document.getElementById("kind").value,
+      city: document.getElementById("city").value.trim(),
+      description: document.getElementById("description").value.trim()
+    });
+
+    if (error) {
+      status(error.message);
+      return;
+    }
+
+    status("Report published successfully!");
+
+    this.reset();
+
+    document.getElementById("reportForm").hidden = true;
+
+    await loadItems();
+
+  } finally {
+    button.disabled = false;
+  }
+
+});
+
+async function loadItems() {
+
+  const { data, error } = await db
+    .from("items")
+    .select("id, title, kind, city, description, created_at")
+    .order("created_at", { ascending: false })
+    .limit(100);
+
+  if (error) {
+    status(error.message);
+    return;
+  }
+
+  items = data || [];
+
+  renderItems();
+}
+
 function renderItems() {
+
   const search = document.getElementById("search").value.toLowerCase();
+
   const container = document.getElementById("items");
 
   container.replaceChildren();
 
   const results = items.filter(item =>
-    (item.name + " " + item.location + " " + item.description)
+    (item.title + " " + item.city + " " + item.description)
     .toLowerCase().includes(search)
   );
 
@@ -139,24 +291,27 @@ function renderItems() {
   }
 
   results.forEach(item => {
+
     const card = document.createElement("div");
     card.className = "card";
 
     const title = document.createElement("h3");
-    title.textContent = item.type + ": " + item.name;
+    title.textContent = item.kind + ": " + item.title;
 
-    const location = document.createElement("p");
-    location.textContent = "📍 " + item.location;
+    const city = document.createElement("p");
+    city.textContent = "📍 " + item.city;
 
     const description = document.createElement("p");
     description.textContent = item.description;
 
-    card.append(title, location, description);
+    card.append(title, city, description);
     container.appendChild(card);
+
   });
 }
 
-renderItems();
+loadItems();
+
 </script>
 </body>
 </html>
